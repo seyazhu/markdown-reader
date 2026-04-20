@@ -14,7 +14,7 @@
 
 ## 🚀 使用
 
-访问：https://seyazhu1991.github.io/markdown-reader/
+访问：https://seyazhu.github.io/markdown-reader/
 
 或本地打开 `index.html` 即可使用。
 
