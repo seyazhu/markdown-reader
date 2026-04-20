@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MD Reader</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>📄</text></svg>">
+<!-- Marked.js for Markdown parsing -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- highlight.js for code highlighting -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+<style>
+/* ========== Reset & Base ========== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --sidebar-width: 280px;
+  --bg: #ffffff;
+  --bg-secondary: #f8f9fa;
+  --bg-hover: #f0f1f3;
+  --bg-active: #e8ecf0;
+  --border: #e5e7eb;
+  --text: #1a1a1a;
+  --text-secondary: #6b7280;
+  --text-tertiary: #9ca3af;
+  --accent: #2563eb;
+  --accent-light: #eff6ff;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+  --radius: 8px;
+  --radius-sm: 6px;
+  --transition: 0.2s ease;
+}
+
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* ========== Layout ========== */
+.app {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ========== Sidebar ========== */
+.sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  position: relative;
+  z-index: 10;
+}
+
+.sidebar-header {
+  padding: 16px 16px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.sidebar-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.sidebar-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: all var(--transition);
+  font-size: 16px;
+}
+
+.sidebar-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* File tree */
+.file-tree {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 0;
+}
+
+.file-tree::-webkit-scrollbar { width: 6px; }
+.file-tree::-webkit-scrollbar-track { background: transparent; }
+.file-tree::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+.file-tree::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+.tree-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px 6px calc(12px + var(--depth, 0) * 20px);
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  border-radius: 0;
+  min-height: 32px;
+}
+
+.tree-item:hover {
+  background: var(--bg-hover);
+}
+
+.tree-item.active {
+  background: var(--bg-active);
+  font-weight: 500;
+}
+
+.tree-item.drag-over {
+  background: var(--accent-light);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tree-item .icon {
+  font-size: 15px;
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+}
+
+.tree-item .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-item .name-input {
+  flex: 1;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  background: var(--bg);
+}
+
+.tree-item .item-actions {
+  display: none;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tree-item:hover .item-actions {
+  display: flex;
+}
+
+.tree-item .item-btn {
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  transition: all var(--transition);
+}
+
+.tree-item .item-btn:hover {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+/* Drag indicator */
+.drag-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 100;
+  display: none;
+}
+
+/* Children container */
+.tree-children {
+  overflow: hidden;
+}
+
+.tree-children.collapsed {
+  display: none;
+}
+
+/* Folder toggle arrow */
+.folder-arrow {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  transition: transform var(--transition);
+  flex-shrink: 0;
+  width: 12px;
+  text-align: center;
+}
+
+.folder-arrow.expanded {
+  transform: rotate(90deg);
+}
+
+/* ========== Drop Zone Overlay ========== */
+.drop-zone-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(37, 99, 235, 0.06);
+  border: 3px dashed var(--accent);
+  border-radius: 12px;
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.drop-zone-overlay.active {
+  display: flex;
+}
+
+.drop-zone-label {
+  background: var(--bg);
+  padding: 20px 40px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drop-zone-label .drop-icon {
+  font-size: 28px;
+}
+
+/* ========== Main Content ========== */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* Content header */
+.content-header {
+  padding: 12px 32px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.content-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.content-path {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* Markdown body */
+.markdown-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px 48px 80px;
+  max-width: 100%;
+}
+
+.markdown-body::-webkit-scrollbar { width: 8px; }
+.markdown-body::-webkit-scrollbar-track { background: transparent; }
+.markdown-body::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+.markdown-body::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+/* ========== Markdown Styles ========== */
+.md-render {
+  max-width: 800px;
+  margin: 0 auto;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.md-render h1 { font-size: 28px; font-weight: 700; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.md-render h2 { font-size: 22px; font-weight: 600; margin: 32px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.md-render h3 { font-size: 18px; font-weight: 600; margin: 24px 0 8px; }
+.md-render h4 { font-size: 16px; font-weight: 600; margin: 20px 0 8px; }
+.md-render h5, .md-render h6 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+.md-render h6 { color: var(--text-secondary); }
+
+.md-render p { margin: 0 0 16px; }
+.md-render a { color: var(--accent); text-decoration: none; }
+.md-render a:hover { text-decoration: underline; }
+
+.md-render blockquote {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--border);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.md-render blockquote p:last-child { margin-bottom: 0; }
+
+.md-render code {
+  font-family: "SF Mono", "Fira Code", "Cascadia Code", Menlo, monospace;
+  font-size: 0.9em;
+  background: var(--bg-secondary);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #e11d48;
+}
+
+.md-render pre {
+  margin: 0 0 16px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #f6f8fa;
+  border: 1px solid var(--border);
+}
+
+.md-render pre code {
+  display: block;
+  padding: 16px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  background: transparent;
+  color: var(--text);
+}
+
+.md-render ul, .md-render ol { margin: 0 0 16px; padding-left: 24px; }
+.md-render li { margin-bottom: 4px; }
+.md-render li > ul, .md-render li > ol { margin: 4px 0 0; }
+
+.md-render table {
+  width: 100%;
+  margin: 0 0 16px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.md-render th, .md-render td {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.md-render th {
+  background: var(--bg-secondary);
+  font-weight: 600;
+}
+
+.md-render tr:hover td { background: #fafbfc; }
+
+.md-render img {
+  max-width: 100%;
+  border-radius: var(--radius);
+  margin: 8px 0;
+}
+
+.md-render hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 24px 0;
+}
+
+.md-render input[type="checkbox"] {
+  margin-right: 6px;
+  accent-color: var(--accent);
+}
+
+/* ========== Empty State ========== */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  gap: 12px;
+  padding: 40px;
+}
+
+.empty-state .empty-icon {
+  font-size: 48px;
+  opacity: 0.4;
+}
+
+.empty-state .empty-text {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.empty-state .empty-hint {
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+/* ========== Context Menu ========== */
+.context-menu {
+  position: fixed;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  z-index: 10000;
+  min-width: 180px;
+  display: none;
+}
+
+.context-menu.show { display: block; }
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  transition: background var(--transition);
+}
+
+.context-menu-item:hover {
+  background: var(--bg-hover);
+}
+
+.context-menu-item.danger { color: #dc2626; }
+.context-menu-item.danger:hover { background: #fef2f2; }
+
+.context-menu-separator {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 8px;
+}
+
+.context-menu-item .menu-icon {
+  width: 18px;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* ========== Sidebar resize handle ========== */
+.resize-handle {
+  position: absolute;
+  right: -3px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 20;
+}
+
+.resize-handle:hover, .resize-handle.active {
+  background: var(--accent);
+  opacity: 0.3;
+}
+
+/* ========== Animations ========== */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.md-render { animation: fadeIn 0.3s ease; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">文档</span>
+      <div class="sidebar-actions">
+        <button class="sidebar-btn" title="新建文件夹" onclick="createFolder()">📁</button>
+        <button class="sidebar-btn" title="导入文件" onclick="importFiles()">➕</button>
+      </div>
+    </div>
+    <div class="file-tree" id="fileTree"></div>
+    <div class="resize-handle" id="resizeHandle"></div>
+  </div>
+
+  <!-- Main content -->
+  <div class="main-content" id="mainContent">
+    <div class="content-header" id="contentHeader" style="display:none;">
+      <span class="content-title" id="contentTitle"></span>
+      <span class="content-path" id="contentPath"></span>
+    </div>
+    <div class="markdown-body" id="markdownBody" style="display:none;">
+      <div class="md-render" id="mdRender"></div>
+    </div>
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">📄</div>
+      <div class="empty-text">拖入 Markdown 文件开始阅读</div>
+      <div class="empty-hint">支持 .md / .markdown 文件，也可点击左上角 ➕ 导入</div>
+    </div>
+  </div>
+</div>
+
+<!-- Drop zone overlay -->
+<div class="drop-zone-overlay" id="dropOverlay">
+  <div class="drop-zone-label">
+    <span class="drop-icon">📥</span>
+    <span>释放以导入 Markdown 文件</span>
+  </div>
+</div>
+
+<!-- Context menu -->
+<div class="context-menu" id="contextMenu">
+  <div class="context-menu-item" data-action="rename">
+    <span class="menu-icon">✏️</span> 重命名
+  </div>
+  <div class="context-menu-item" data-action="newFolder">
+    <span class="menu-icon">📁</span> 新建子文件夹
+  </div>
+  <div class="context-menu-separator"></div>
+  <div class="context-menu-item danger" data-action="delete">
+    <span class="menu-icon">🗑️</span> 删除
+  </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="fileInput" multiple accept=".md,.markdown,.txt" style="display:none">
+
+<script>
+// ========== Data Store ==========
+// Each item: { id, name, type:'file'|'folder', content?, children?[], parentId? }
+let store = [];
+let activeFileId = null;
+let dragState = null;
+let contextTarget = null;
+
+const STORAGE_KEY = 'md-reader-store';
+const ACTIVE_KEY = 'md-reader-active';
+
+// ========== Persistence ==========
+function saveStore() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    if (activeFileId) localStorage.setItem(ACTIVE_KEY, activeFileId);
+  } catch(e) { console.warn('Storage save failed', e); }
+}
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) store = JSON.parse(raw);
+    activeFileId = localStorage.getItem(ACTIVE_KEY);
+  } catch(e) { store = []; }
+}
+
+function generateId() {
+  return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 6);
+}
+
+// ========== Marked Configuration ==========
+marked.setOptions({
+  highlight: function(code, lang) {
+    if (lang && hljs.getLanguage(lang)) {
+      return hljs.highlight(code, { language: lang }).value;
+    }
+    return hljs.highlightAuto(code).value;
+  },
+  breaks: true,
+  gfm: true,
+});
+
+// ========== Tree Rendering ==========
+function renderTree() {
+  const container = document.getElementById('fileTree');
+  container.innerHTML = '';
+  renderItems(store, container, 0);
+}
+
+function renderItems(items, container, depth) {
+  items.forEach((item, index) => {
+    const el = createTreeItemEl(item, depth, index, items);
+    container.appendChild(el);
+    if (item.type === 'folder' && item.children) {
+      const childContainer = document.createElement('div');
+      childContainer.className = 'tree-children' + (item.collapsed ? ' collapsed' : '');
+      childContainer.dataset.parentId = item.id;
+      renderItems(item.children, childContainer, depth + 1);
+      container.appendChild(childContainer);
+    }
+  });
+}
+
+function createTreeItemEl(item, depth, index, siblings) {
+  const el = document.createElement('div');
+  el.className = 'tree-item' + (item.id === activeFileId ? ' active' : '');
+  el.style.setProperty('--depth', depth);
+  el.dataset.id = item.id;
+  el.dataset.type = item.type;
+  el.draggable = true;
+
+  let inner = '';
+
+  if (item.type === 'folder') {
+    inner += `<span class="folder-arrow ${item.collapsed ? '' : 'expanded'}" onclick="event.stopPropagation(); toggleFolder('${item.id}')">▶</span>`;
+    inner += `<span class="icon">${item.collapsed ? '📁' : '📂'}</span>`;
+  } else {
+    inner += `<span class="icon" style="margin-left: 12px;">📄</span>`;
+  }
+
+  inner += `<span class="name">${escapeHtml(item.name)}</span>`;
+  inner += `<div class="item-actions">`;
+  inner += `<button class="item-btn" title="更多" onclick="event.stopPropagation(); showContextMenu(event, '${item.id}')">⋯</button>`;
+  inner += `</div>`;
+
+  el.innerHTML = inner;
+
+  // Click to open file
+  el.addEventListener('click', () => {
+    if (item.type === 'file') openFile(item.id);
+    else toggleFolder(item.id);
+  });
+
+  // Context menu
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    showContextMenu(e, item.id);
+  });
+
+  // Drag events
+  el.addEventListener('dragstart', (e) => {
+    dragState = { id: item.id };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', item.id);
+    el.style.opacity = '0.5';
+    setTimeout(() => el.style.opacity = '0.5', 0);
+  });
+
+  el.addEventListener('dragend', () => {
+    if (el) el.style.opacity = '1';
+    dragState = null;
+    clearAllDragOver();
+  });
+
+  el.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (!dragState) return;
+    if (dragState.id === item.id) return;
+    e.dataTransfer.dropEffect = 'move';
+
+    clearAllDragOver();
+
+    const rect = el.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const zone = y / rect.height;
+
+    if (item.type === 'folder' && zone > 0.25 && zone < 0.75) {
+      el.classList.add('drag-over');
+      el.dataset.dropZone = 'inside';
+    } else if (zone <= 0.5) {
+      el.dataset.dropZone = 'before';
+      el.style.borderTop = '2px solid var(--accent)';
+    } else {
+      el.dataset.dropZone = 'after';
+      el.style.borderBottom = '2px solid var(--accent)';
+    }
+  });
+
+  el.addEventListener('dragleave', () => {
+    el.classList.remove('drag-over');
+    el.style.borderTop = '';
+    el.style.borderBottom = '';
+    delete el.dataset.dropZone;
+  });
+
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!dragState) return;
+    const dropZone = el.dataset.dropZone;
+    if (!dropZone) return;
+
+    moveItem(dragState.id, item.id, dropZone);
+    clearAllDragOver();
+    dragState = null;
+  });
+
+  return el;
+}
+
+function clearAllDragOver() {
+  document.querySelectorAll('.tree-item').forEach(el => {
+    el.classList.remove('drag-over');
+    el.style.borderTop = '';
+    el.style.borderBottom = '';
+    delete el.dataset.dropZone;
+  });
+}
+
+// ========== Tree Operations ==========
+function findItemById(id, items = store) {
+  for (const item of items) {
+    if (item.id === id) return item;
+    if (item.children) {
+      const found = findItemById(id, item.children);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function findParent(id, items = store, parent = null) {
+  for (const item of items) {
+    if (item.id === id) return { parent, siblings: items };
+    if (item.children) {
+      const found = findParent(id, item.children, item);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function removeItem(id) {
+  const info = findParent(id);
+  if (!info) return null;
+  const idx = info.siblings.findIndex(i => i.id === id);
+  if (idx === -1) return null;
+  return info.siblings.splice(idx, 1)[0];
+}
+
+function moveItem(dragId, targetId, zone) {
+  if (dragId === targetId) return;
+
+  // Prevent moving a folder into itself
+  const dragItem = findItemById(dragId);
+  if (dragItem && dragItem.type === 'folder') {
+    if (isDescendant(dragId, targetId)) return;
+  }
+
+  const removed = removeItem(dragId);
+  if (!removed) return;
+
+  if (zone === 'inside') {
+    const target = findItemById(targetId);
+    if (target && target.type === 'folder') {
+      if (!target.children) target.children = [];
+      target.children.push(removed);
+      target.collapsed = false;
+    }
+  } else {
+    const targetInfo = findParent(targetId);
+    if (!targetInfo) { store.push(removed); } else {
+      const idx = targetInfo.siblings.findIndex(i => i.id === targetId);
+      const insertIdx = zone === 'before' ? idx : idx + 1;
+      targetInfo.siblings.splice(insertIdx, 0, removed);
+    }
+  }
+
+  saveStore();
+  renderTree();
+}
+
+function isDescendant(parentId, childId) {
+  const parent = findItemById(parentId);
+  if (!parent || !parent.children) return false;
+  for (const child of parent.children) {
+    if (child.id === childId) return true;
+    if (child.children && isDescendant(child.id, childId)) return true;
+  }
+  return false;
+}
+
+function toggleFolder(id) {
+  const item = findItemById(id);
+  if (item && item.type === 'folder') {
+    item.collapsed = !item.collapsed;
+    saveStore();
+    renderTree();
+  }
+}
+
+function openFile(id) {
+  activeFileId = id;
+  const item = findItemById(id);
+  if (!item || item.type !== 'file') return;
+
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('contentHeader').style.display = 'flex';
+  document.getElementById('markdownBody').style.display = 'block';
+  document.getElementById('contentTitle').textContent = item.name;
+  document.getElementById('contentPath').textContent = getItemPath(id);
+
+  const html = marked.parse(item.content || '');
+  document.getElementById('mdRender').innerHTML = html;
+
+  // Re-highlight code blocks
+  document.querySelectorAll('#mdRender pre code').forEach(block => {
+    hljs.highlightElement(block);
+  });
+
+  saveStore();
+  renderTree();
+}
+
+function getItemPath(id) {
+  const parts = [];
+  let current = id;
+  while (current) {
+    const info = findParent(current);
+    if (info && info.parent) {
+      parts.unshift(info.parent.name);
+      current = info.parent.id;
+    } else {
+      break;
+    }
+  }
+  return parts.length ? parts.join(' / ') : '';
+}
+
+// ========== File Operations ==========
+function addFile(name, content, targetFolderId = null) {
+  const file = {
+    id: generateId(),
+    name: name,
+    type: 'file',
+    content: content
+  };
+
+  if (targetFolderId) {
+    const folder = findItemById(targetFolderId);
+    if (folder && folder.type === 'folder') {
+      if (!folder.children) folder.children = [];
+      folder.children.push(file);
+      folder.collapsed = false;
+    } else {
+      store.push(file);
+    }
+  } else {
+    store.push(file);
+  }
+
+  saveStore();
+  renderTree();
+  return file.id;
+}
+
+function createFolder(parentId = null) {
+  const folder = {
+    id: generateId(),
+    name: '新建文件夹',
+    type: 'folder',
+    children: [],
+    collapsed: false
+  };
+
+  if (parentId) {
+    const parent = findItemById(parentId);
+    if (parent && parent.type === 'folder') {
+      if (!parent.children) parent.children = [];
+      parent.children.push(folder);
+      parent.collapsed = false;
+    } else {
+      store.push(folder);
+    }
+  } else {
+    store.push(folder);
+  }
+
+  saveStore();
+  renderTree();
+
+  // Auto rename
+  setTimeout(() => startRename(folder.id), 50);
+}
+
+function deleteItem(id) {
+  const item = findItemById(id);
+  if (!item) return;
+
+  const desc = item.type === 'folder' ? '文件夹及其所有内容' : '文件';
+  if (!confirm(`确定要删除${desc} "${item.name}" 吗？`)) return;
+
+  removeItem(id);
+
+  if (activeFileId === id || (item.type === 'folder' && isDescendant(id, activeFileId))) {
+    activeFileId = null;
+    showEmptyState();
+  }
+
+  saveStore();
+  renderTree();
+}
+
+function startRename(id) {
+  const el = document.querySelector(`.tree-item[data-id="${id}"] .name`);
+  if (!el) return;
+
+  const item = findItemById(id);
+  if (!item) return;
+
+  const input = document.createElement('input');
+  input.className = 'name-input';
+  input.value = item.name;
+  el.replaceWith(input);
+  input.focus();
+  input.select();
+
+  const finish = () => {
+    const newName = input.value.trim() || item.name;
+    item.name = newName;
+    saveStore();
+    renderTree();
+    if (activeFileId === id) {
+      document.getElementById('contentTitle').textContent = newName;
+    }
+  };
+
+  input.addEventListener('blur', finish);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    if (e.key === 'Escape') { input.value = item.name; input.blur(); }
+  });
+}
+
+function showEmptyState() {
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('contentHeader').style.display = 'none';
+  document.getElementById('markdownBody').style.display = 'none';
+}
+
+// ========== Context Menu ==========
+function showContextMenu(e, id) {
+  contextTarget = id;
+  const menu = document.getElementById('contextMenu');
+  const item = findItemById(id);
+
+  // Show/hide "new subfolder" option
+  const newFolderItem = menu.querySelector('[data-action="newFolder"]');
+  newFolderItem.style.display = (item && item.type === 'folder') ? 'flex' : 'none';
+
+  menu.style.left = e.clientX + 'px';
+  menu.style.top = e.clientY + 'px';
+  menu.classList.add('show');
+
+  // Ensure menu is within viewport
+  requestAnimationFrame(() => {
+    const rect = menu.getBoundingClientRect();
+    if (rect.right > window.innerWidth) {
+      menu.style.left = (e.clientX - rect.width) + 'px';
+    }
+    if (rect.bottom > window.innerHeight) {
+      menu.style.top = (e.clientY - rect.height) + 'px';
+    }
+  });
+}
+
+function hideContextMenu() {
+  document.getElementById('contextMenu').classList.remove('show');
+  contextTarget = null;
+}
+
+document.getElementById('contextMenu').addEventListener('click', (e) => {
+  const action = e.target.closest('.context-menu-item')?.dataset.action;
+  if (!action || !contextTarget) return;
+
+  switch(action) {
+    case 'rename': startRename(contextTarget); break;
+    case 'newFolder': createFolder(contextTarget); break;
+    case 'delete': deleteItem(contextTarget); break;
+  }
+  hideContextMenu();
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.context-menu')) hideContextMenu();
+});
+
+// ========== File Drop & Import ==========
+let dropCounter = 0;
+
+document.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  if (dragState) return; // internal drag
+  dropCounter++;
+  if (e.dataTransfer.types.includes('Files')) {
+    document.getElementById('dropOverlay').classList.add('active');
+  }
+});
+
+document.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  if (dragState) return;
+  dropCounter--;
+  if (dropCounter <= 0) {
+    dropCounter = 0;
+    document.getElementById('dropOverlay').classList.remove('active');
+  }
+});
+
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  if (!dragState) e.dataTransfer.dropEffect = 'copy';
+});
+
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropCounter = 0;
+  document.getElementById('dropOverlay').classList.remove('active');
+
+  if (dragState) return; // handled by tree item
+
+  const files = e.dataTransfer.files;
+  if (files && files.length) {
+    handleFileImport(files);
+  }
+});
+
+function handleFileImport(files) {
+  let lastId = null;
+  const promises = [];
+
+  for (const file of files) {
+    if (!file.name.match(/\.(md|markdown|txt)$/i)) continue;
+    promises.push(new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        lastId = addFile(file.name, e.target.result);
+        resolve();
+      };
+      reader.readAsText(file);
+    }));
+  }
+
+  Promise.all(promises).then(() => {
+    if (lastId) openFile(lastId);
+  });
+}
+
+// Import button
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  handleFileImport(e.target.files);
+  e.target.value = '';
+});
+
+function importFiles() {
+  document.getElementById('fileInput').click();
+}
+
+// ========== Sidebar Resize ==========
+const resizeHandle = document.getElementById('resizeHandle');
+const sidebar = document.getElementById('sidebar');
+let isResizing = false;
+
+resizeHandle.addEventListener('mousedown', (e) => {
+  isResizing = true;
+  resizeHandle.classList.add('active');
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!isResizing) return;
+  const newWidth = Math.max(200, Math.min(500, e.clientX));
+  sidebar.style.width = newWidth + 'px';
+  sidebar.style.minWidth = newWidth + 'px';
+});
+
+document.addEventListener('mouseup', () => {
+  if (isResizing) {
+    isResizing = false;
+    resizeHandle.classList.remove('active');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  }
+});
+
+// ========== Helpers ==========
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ========== Keyboard Shortcuts ==========
+document.addEventListener('keydown', (e) => {
+  // Cmd+O to import
+  if ((e.metaKey || e.ctrlKey) && e.key === 'o') {
+    e.preventDefault();
+    importFiles();
+  }
+});
+
+// ========== Init ==========
+loadStore();
+renderTree();
+if (activeFileId && findItemById(activeFileId)) {
+  openFile(activeFileId);
+} else {
+  showEmptyState();
+}
+</script>
+</body>
+</html>
